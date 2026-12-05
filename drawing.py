@@ -1,3 +1,4 @@
+import random
 from PIL import Image, ImageDraw
 from config import *
 from models import opening_cells
@@ -30,9 +31,10 @@ def load_wall_images():
         wall_images[name] = Image.open(image_path).convert("RGBA")
 
 def load_floor_image():
-    global floor_image
+    global floor_image, rare_floor_image
     image_path = FLOOR_ASSET_FOLDER / "floor.png"
     floor_image = Image.open(image_path).convert("RGBA")
+    rare_floor_image = Image.open(RARE_FLOOR_ASSET).convert("RGBA")
 
 def load_path_image():
     global path_image
@@ -51,6 +53,14 @@ def load_door_images():
         image_path = DOOR_ASSET_FOLDER / filename
         door_images[name] = Image.open(image_path).convert("RGBA")
 
+def load_room_object_images():
+    global room_object_images
+
+    room_object_images = []
+
+    for image_path in OBJECT_ASSET_FOLDER.glob("*.png"):
+        image = Image.open(image_path).convert("RGBA")
+        room_object_images.append(image)
 
 def mm_to_px(mm):
     return round(mm * DPI / 25.4)
@@ -173,6 +183,24 @@ def get_wall_type(x, y, wall_cells):
         return "end_bottom"
     return "cap"
 
+def get_door_clearance_cells(room):
+    blocked_cells = set()
+    for door in room.doors:
+        side, x, y, width = door
+
+        for i in range(width):
+            for distance in range(1, DOOR_CLEARANCE + 1):
+
+                if side == "N":
+                    blocked_cells.add((x + i, y + distance))
+                elif side == "S":
+                    blocked_cells.add((x + i, y - distance))
+                elif side == "W":
+                    blocked_cells.add((x + distance, y + i))
+                elif side == "E":
+                    blocked_cells.add((x - distance, y + i))
+    return blocked_cells
+
 def draw_cell(draw, x, y, color, start_col, end_col):
     if x >= start_col:
         if x < end_col:
@@ -224,10 +252,29 @@ def draw_paths(page, dungeon, start_col, end_col):
 
 def draw_room_floors(page, dungeon, start_col, end_col):
     for room in dungeon.rooms:
+        door_clearance = get_door_clearance_cells(room)
+        object_count = 0
         
         for x, y in room.interior():
             if x >= start_col and x < end_col:
-                draw_floor_image(page,floor_image,x,y,start_col)
+
+                if random.random() < RARE_FLOOR_CHANCE:
+                    selected_floor = rare_floor_image
+                else:
+                    selected_floor = floor_image
+                draw_floor_image(page, selected_floor, x, y, start_col)
+
+                if not room_object_images:
+                    continue
+                if (x, y) in door_clearance:
+                    continue
+                if object_count >= MAX_ROOM_OBJECTS:
+                    continue
+
+                if random.random() < ROOM_OBJECT_CHANCE:
+                    selected_object = random.choice(room_object_images)
+                    draw_floor_image(page,selected_object,x, y,start_col)
+                    object_count += 1
 
 def draw_room_doors(page, dungeon, start_col, end_col):
     drawn_doors = set()
