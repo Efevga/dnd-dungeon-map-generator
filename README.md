@@ -21,6 +21,7 @@ Each generated dungeon is available in both colored and black and white versions
 4. Run `main.py`.
 5. The generator will automatically create a dungeon.
 6. Find the generated files in the `output/` folder.
+Note: Since dungeon layouts are randomly generated, you can rerun `main.py` to generate a different map.
 
 ### Generated Files
 
