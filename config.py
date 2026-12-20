@@ -1,5 +1,6 @@
 from pathlib import Path
 
+UNCOLORED_SUFFIX = "_black_n_white"
 GRID_WIDTH = 22
 GRID_HEIGHT = 16
 CELL_SIZE_MM = 25
@@ -13,7 +14,6 @@ MIN_CORRIDOR_WIDTH = 1
 MAX_CORRIDOR_WIDTH = 2
 MIN_ROOM_CONNECTIONS = 2
 DOOR_CHANCE = 0.90
-RARE_FLOOR_CHANCE = 0.05
 ROOM_OBJECT_CHANCE = 0.05
 MAX_ROOM_OBJECTS = 3
 DOOR_CLEARANCE = 1
@@ -39,8 +39,6 @@ WALL_ASSET_FOLDER = Path("assets/walls")
 wall_images = {}
 FLOOR_ASSET_FOLDER = Path("assets/floors")
 floor_image = None
-RARE_FLOOR_ASSET = Path("assets/floors/rare_floor.png")
-rare_floor_image = None
 PATH_ASSET_FOLDER = Path("assets/paths")
 path_image = None
 DOOR_ASSET_FOLDER = Path("assets/doors")

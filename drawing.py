@@ -6,7 +6,15 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
 
-def load_wall_images():
+def get_asset_path(folder, filename, uncolored=False):
+    if uncolored:
+        path = Path(filename)
+        filename = f"{path.stem}{UNCOLORED_SUFFIX}{path.suffix}"
+
+    return folder/filename
+
+def load_wall_images(uncolored=False):
+    RESIZED_IMAGE_CACHE.clear()
     wall_files = {
         "horizontal": "horizontal.png",
         "vertical": "vertical.png",
@@ -25,40 +33,49 @@ def load_wall_images():
         "end_bottom": "end_bottom.png",
         "cap": "cap.png"
     }
+    wall_images.clear()
 
     for name, filename in wall_files.items():
-        image_path = WALL_ASSET_FOLDER / filename
+        image_path = get_asset_path(WALL_ASSET_FOLDER, filename, uncolored)
         wall_images[name] = Image.open(image_path).convert("RGBA")
 
-def load_floor_image():
-    global floor_image, rare_floor_image
-    image_path = FLOOR_ASSET_FOLDER / "floor.png"
+def load_floor_image(uncolored=False):
+    global floor_image
+    image_path = get_asset_path(FLOOR_ASSET_FOLDER, "floor.png", uncolored)
     floor_image = Image.open(image_path).convert("RGBA")
-    rare_floor_image = Image.open(RARE_FLOOR_ASSET).convert("RGBA")
 
-def load_path_image():
+def load_path_image(uncolored=False):
     global path_image
-    image_path = PATH_ASSET_FOLDER / "path.png"
+    image_path = get_asset_path(PATH_ASSET_FOLDER, "path.png", uncolored)
     path_image = Image.open(image_path).convert("RGBA")
 
-def load_door_images():
+def load_door_images(uncolored=False):
     door_files = {
         "single_horizontal": "single_horizontal.png",
         "single_vertical": "single_vertical.png",
         "double_horizontal": "double_horizontal.png",
         "double_vertical": "double_vertical.png"
     }
+    door_images.clear()
+    DOOR_ORIENTATION_CACHE.clear()
 
     for name, filename in door_files.items():
-        image_path = DOOR_ASSET_FOLDER / filename
+        image_path = get_asset_path(DOOR_ASSET_FOLDER, filename, uncolored)
         door_images[name] = Image.open(image_path).convert("RGBA")
 
-def load_room_object_images():
+def load_room_object_images(uncolored=False):
     global room_object_images
 
     room_object_images = []
 
-    for image_path in OBJECT_ASSET_FOLDER.glob("*.png"):
+    for image_path in sorted(OBJECT_ASSET_FOLDER.glob("*.png")):
+        if uncolored:
+            if not image_path.stem.endswith(UNCOLORED_SUFFIX):
+                continue
+        else:
+            if image_path.stem.endswith(UNCOLORED_SUFFIX):
+                continue
+
         image = Image.open(image_path).convert("RGBA")
         room_object_images.append(image)
 
@@ -254,15 +271,10 @@ def draw_room_floors(page, dungeon, start_col, end_col):
     for room in dungeon.rooms:
         door_clearance = get_door_clearance_cells(room)
         object_count = 0
-        
+
         for x, y in room.interior():
             if x >= start_col and x < end_col:
-
-                if random.random() < RARE_FLOOR_CHANCE:
-                    selected_floor = rare_floor_image
-                else:
-                    selected_floor = floor_image
-                draw_floor_image(page, selected_floor, x, y, start_col)
+                draw_floor_image(page, floor_image, x, y, start_col)
 
                 if not room_object_images:
                     continue
@@ -273,7 +285,7 @@ def draw_room_floors(page, dungeon, start_col, end_col):
 
                 if random.random() < ROOM_OBJECT_CHANCE:
                     selected_object = random.choice(room_object_images)
-                    draw_floor_image(page,selected_object,x, y,start_col)
+                    draw_floor_image(page, selected_object, x, y, start_col)
                     object_count += 1
 
 def draw_room_doors(page, dungeon, start_col, end_col):
@@ -321,7 +333,7 @@ def draw_grid(draw, start_col, end_col):
         y = panel_y + mm_to_px(row * CELL_SIZE_MM)
         draw.line((panel_x, y, panel_x + mm_to_px(PANEL_WIDTH_MM), y), fill="black", width=3)
 
-def create_page(dungeon, start_col, end_col):
+def create_page(dungeon, start_col, end_col, uncolored=False):
     page_width = mm_to_px(A3_WIDTH_MM)
     page_height = mm_to_px(A3_HEIGHT_MM)
 
@@ -333,7 +345,12 @@ def create_page(dungeon, start_col, end_col):
     panel_right = panel_left + mm_to_px(PANEL_WIDTH_MM)
     panel_bottom = panel_top + mm_to_px(PANEL_HEIGHT_MM)
 
-    draw.rectangle((panel_left, panel_top, panel_right, panel_bottom), fill=(222, 205, 170))
+    if uncolored:
+        background_color = (255, 255, 255)
+    else:
+        background_color = (222, 205, 170) 
+
+    draw.rectangle((panel_left, panel_top, panel_right, panel_bottom),fill=background_color)
 
     draw_room_floors(image,dungeon,start_col,end_col)
     draw_room_walls(image, dungeon, start_col, end_col)
@@ -347,29 +364,24 @@ def save_page_as_pdf(image, filename):
     pdf.drawImage(ImageReader(image), 0, 0, width=A3_WIDTH_MM * mm, height=A3_HEIGHT_MM * mm)
     pdf.save()
 
-def draw_preview(dungeon):
-    page1 = create_page(dungeon, 0, 11)
-    page2 = create_page(dungeon, 11, 22)
-    page1_file = COLORED / "dungeon_page_1.png"
-    page2_file = COLORED / "dungeon_page_2.png"
+def draw_preview(dungeon,output_folder,uncolored=False):
+    page1 = create_page(dungeon, 0, 11, uncolored=uncolored)
+    page2 = create_page(dungeon, 11, 22, uncolored=uncolored)
+    page1_file = output_folder / "dungeon_page_1.png"
+    page2_file = output_folder / "dungeon_page_2.png"
 
     page1.save(page1_file, dpi=(DPI, DPI))
     page2.save(page2_file, dpi=(DPI, DPI))
 
-    page1_pdf = COLORED / "dungeon_page_1.pdf"
-    page2_pdf = COLORED / "dungeon_page_2.pdf"
-    save_page_as_pdf(page1, page1_pdf)
-    save_page_as_pdf(page2, page2_pdf)
+    save_page_as_pdf(page1, output_folder / "dungeon_page_1.pdf")
+    save_page_as_pdf(page2, output_folder / "dungeon_page_2.pdf")
 
     gap = mm_to_px(PAGE_GAP_MM)
 
     preview = Image.new("RGB",(page1.width + page2.width + gap, page1.height), "lightgray")
     preview.paste(page1, (0, 0))
     preview.paste(page2, (page1.width + gap, 0))
-    preview_file = OUTPUT / "dungeon_preview.png"
 
-    preview.save(preview_file,dpi=(DPI, DPI))
+    preview.save(output_folder / "dungeon_preview.png", dpi=(DPI, DPI))
 
-    print(f"Page 1 saved to: {page1_file}")
-    print(f"Page 2 saved to: {page2_file}")
-    print(f"Combined preview saved to: {preview_file}")
+    print(f"Maps saved to: {output_folder}")
